@@ -1,0 +1,393 @@
+{
+  "answer": "Checkout 5xx rose from about 0.0 to 8.2 requests. The gateway reported about 0.0 checkout 429 responses. Correlated signals: payment_failed, upstream_unavailable.",
+  "start": "2026-12-22T04:14:24.335478+00:00",
+  "end": "2026-12-22T04:15:24.335478+00:00",
+  "contributors": [
+    {
+      "reason": "payment_failed",
+      "metric_increase": 1.035,
+      "log_entries": 3
+    },
+    {
+      "reason": "upstream_unavailable",
+      "metric_increase": 5.454,
+      "log_entries": 8
+    }
+  ],
+  "signals": {
+    "checkout_http_responses": [
+      {
+        "labels": {
+          "status": "202"
+        },
+        "value": 11.379
+      },
+      {
+        "labels": {
+          "status": "409"
+        },
+        "value": 1.02
+      },
+      {
+        "labels": {
+          "status": "200"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "201"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "400"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "401"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "404"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "429"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "502"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "503"
+        },
+        "value": 8.163
+      },
+      {
+        "labels": {
+          "status": "504"
+        },
+        "value": 0.0
+      }
+    ],
+    "checkout_p95_seconds": [
+      {
+        "labels": {},
+        "value": 0.047
+      }
+    ],
+    "domain_outcomes": [
+      {
+        "labels": {
+          "reason": "waiting_room_full",
+          "service": "inventory"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "reason": "confirmed",
+          "service": "checkout"
+        },
+        "value": 2.069
+      },
+      {
+        "labels": {
+          "reason": "invalid_webhook_signature",
+          "service": "checkout"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "reason": "payment_failed",
+          "service": "checkout"
+        },
+        "value": 1.035
+      },
+      {
+        "labels": {
+          "reason": "refunded",
+          "service": "payment"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "reason": "checkout_busy",
+          "service": "checkout"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "reason": "dead_letter",
+          "service": "payment"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "reason": "upstream_unavailable",
+          "service": "gateway"
+        },
+        "value": 5.454
+      }
+    ],
+    "unavailable_scrape_fraction": [
+      {
+        "labels": {
+          "instance": "checkout:8080",
+          "job": "blinkut"
+        },
+        "value": 0.1
+      },
+      {
+        "labels": {
+          "instance": "inventory:8080",
+          "job": "blinkut"
+        },
+        "value": 0.033
+      },
+      {
+        "labels": {
+          "instance": "gateway:8080",
+          "job": "blinkut"
+        },
+        "value": 0.033
+      },
+      {
+        "labels": {
+          "instance": "relay:8080",
+          "job": "blinkut"
+        },
+        "value": 0.033
+      },
+      {
+        "labels": {
+          "instance": "catalog:8080",
+          "job": "blinkut"
+        },
+        "value": 0.033
+      },
+      {
+        "labels": {
+          "instance": "payment:8080",
+          "job": "blinkut"
+        },
+        "value": 0.033
+      },
+      {
+        "labels": {
+          "instance": "notification:8080",
+          "job": "blinkut"
+        },
+        "value": 0.033
+      }
+    ]
+  },
+  "preceding_window": {
+    "checkout_http_responses": [
+      {
+        "labels": {
+          "status": "202"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "409"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "200"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "201"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "400"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "401"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "404"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "429"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "502"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "503"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "status": "504"
+        },
+        "value": 0.0
+      }
+    ],
+    "checkout_p95_seconds": [],
+    "domain_outcomes": [
+      {
+        "labels": {
+          "reason": "waiting_room_full",
+          "service": "inventory"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "reason": "confirmed",
+          "service": "checkout"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "reason": "payment_failed",
+          "service": "checkout"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "reason": "checkout_busy",
+          "service": "checkout"
+        },
+        "value": 0.0
+      }
+    ],
+    "unavailable_scrape_fraction": [
+      {
+        "labels": {
+          "instance": "checkout:8080",
+          "job": "blinkut"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "instance": "inventory:8080",
+          "job": "blinkut"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "instance": "gateway:8080",
+          "job": "blinkut"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "instance": "relay:8080",
+          "job": "blinkut"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "instance": "catalog:8080",
+          "job": "blinkut"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "instance": "payment:8080",
+          "job": "blinkut"
+        },
+        "value": 0.0
+      },
+      {
+        "labels": {
+          "instance": "notification:8080",
+          "job": "blinkut"
+        },
+        "value": 0.0
+      }
+    ]
+  },
+  "log_counts": {
+    "gateway:operation_failed:upstream_unavailable": 8,
+    "gateway:http_request:http_503": 8,
+    "checkout:operation_failed:saga_worker_failed": 3,
+    "checkout:payment_decision:payment_failed": 2,
+    "log_window_truncated": 1,
+    "checkout:order_finalized:payment_failed": 1,
+    "payment:operation_failed:consumer_read_failed": 1
+  },
+  "correlation_ids": {
+    "checkout:operation_failed:saga_worker_failed": [
+      "system",
+      "system",
+      "system"
+    ],
+    "checkout:payment_decision:payment_failed": [
+      "48455160c926c48dd2a01832b27f6aca",
+      "48455160c926c48dd2a01832b27f6aca"
+    ],
+    "checkout:order_finalized:payment_failed": [
+      "48455160c926c48dd2a01832b27f6aca"
+    ],
+    "gateway:operation_failed:upstream_unavailable": [
+      "a0c6a7d783ca68144a1ff2afbd674323",
+      "62d9082d395df22fd488267b0361168b",
+      "e5a36806119ba9bec2c8216f5c451d12"
+    ],
+    "gateway:http_request:http_503": [
+      "a0c6a7d783ca68144a1ff2afbd674323",
+      "62d9082d395df22fd488267b0361168b",
+      "e5a36806119ba9bec2c8216f5c451d12"
+    ],
+    "payment:operation_failed:consumer_read_failed": [
+      "system"
+    ]
+  },
+  "query_errors": {},
+  "log_directory": "/var/log/blinkut",
+  "logs_available": true
+}

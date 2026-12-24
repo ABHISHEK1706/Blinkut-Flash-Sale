@@ -1,0 +1,11 @@
+{
+  "closest_store": "demo-001",
+  "fallback_store": "demo-002",
+  "order_status": "CONFIRMED",
+  "restock_suggestion": {
+    "product_id": "festival-01",
+    "available": 0,
+    "sold_last_hour": 5,
+    "suggested_qty": 10
+  }
+}

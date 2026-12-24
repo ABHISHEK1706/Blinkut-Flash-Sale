@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Blinkut events v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "type",
+    "schema_version",
+    "aggregate_key",
+    "correlation_id",
+    "occurred_at",
+    "data"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "type": {
+      "enum": [
+        "InventoryStockChanged",
+        "PaymentRequested",
+        "PaymentRefundRequested",
+        "OrderFinalized"
+      ]
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "aggregate_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "correlation_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "data": {
+      "type": "object"
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "type": {
+          "const": "InventoryStockChanged"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "store_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$"
+            },
+            "product_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$"
+            },
+            "capacity": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "available": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "held": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sold": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sold_delta": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "reason": {
+              "enum": [
+                "SEEDED",
+                "RESERVED",
+                "CONFIRMED",
+                "RELEASED",
+                "EXPIRED"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "available",
+            "capacity",
+            "generation",
+            "held",
+            "product_id",
+            "reason",
+            "sold",
+            "store_id",
+            "version"
+          ]
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "PaymentRequested"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$"
+            },
+            "reservation_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$"
+            },
+            "status": {
+              "const": "PENDING"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "order_id",
+            "reservation_id",
+            "status"
+          ]
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "PaymentRefundRequested"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$"
+            },
+            "reservation_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$"
+            },
+            "status": {
+              "enum": [
+                "PENDING",
+                "CANCELLED"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "order_id",
+            "reservation_id",
+            "status"
+          ]
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "OrderFinalized"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$"
+            },
+            "reservation_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$"
+            },
+            "status": {
+              "enum": [
+                "CONFIRMED",
+                "CANCELLED"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "order_id",
+            "reservation_id",
+            "status"
+          ]
+        }
+      }
+    }
+  ]
+}

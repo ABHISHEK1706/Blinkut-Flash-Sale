@@ -1,0 +1,38 @@
+{
+  "target": "http://gateway:8080",
+  "store_id": "k6-final-mixed-500",
+  "target_reserve_rps": 500,
+  "seconds": 10,
+  "checkout_enabled": true,
+  "stock": 1300,
+  "reserve_requests": 5001,
+  "reserve_requests_per_second": 499.5531021023331,
+  "http_requests_per_second": 632.7073282775801,
+  "reserve_p95_ms": 94.814762,
+  "reserve_p99_ms": 110.480592,
+  "unexpected_error_rate": 0,
+  "reservations_accepted": 1332,
+  "sold_out": 2501,
+  "shed_with_retry_after": 1168,
+  "dropped_iterations": 0,
+  "oversell_count": null,
+  "checkout_accepted": 1332,
+  "checkout_p95_ms": 6.582400850000003,
+  "thresholds": {
+    "dropped_iterations": {
+      "count==0": {
+        "ok": true
+      }
+    },
+    "reserve_latency": {
+      "p(95)<500": {
+        "ok": true
+      }
+    },
+    "unexpected_errors": {
+      "rate<0.01": {
+        "ok": true
+      }
+    }
+  }
+}

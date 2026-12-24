@@ -1,0 +1,10 @@
+{$BLINKUT_DOMAIN} {
+    @public path /api/* /healthz
+    handle @public {
+        reverse_proxy gateway:8080
+    }
+
+    handle {
+        respond 404
+    }
+}

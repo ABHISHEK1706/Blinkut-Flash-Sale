@@ -1,0 +1,11 @@
+{
+  "oversell_count": 0,
+  "accepted": 23,
+  "attempts": 192,
+  "catalog_convergence": "passed",
+  "checkout_idempotency": "passed",
+  "reserve_idempotency": "passed",
+  "signed_webhook_replay": "passed",
+  "compensation": "passed",
+  "expiry": "passed"
+}

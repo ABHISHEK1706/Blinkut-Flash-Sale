@@ -1,0 +1,9 @@
+{
+  "consumer": "catalog",
+  "signal": "SIGKILL",
+  "pending_before_crash": 1,
+  "pending_after_crash": 1,
+  "pending_after_recovery": 0,
+  "catalog_available": 17,
+  "recovery_seconds": 1.557
+}

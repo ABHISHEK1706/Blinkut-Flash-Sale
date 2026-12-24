@@ -1,0 +1,6 @@
+{
+  "payment_timeout_seconds": 6,
+  "order_status": "CANCELLED",
+  "stock_restored": 1,
+  "late_success_refunded": true
+}

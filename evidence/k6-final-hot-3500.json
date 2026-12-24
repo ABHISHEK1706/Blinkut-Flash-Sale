@@ -1,0 +1,46 @@
+{
+  "target": "http://gateway:8080",
+  "store_id": "k6-final-hot-3500",
+  "target_reserve_rps": 3500,
+  "seconds": 12,
+  "checkout_enabled": false,
+  "stock": 2500,
+  "reserve_requests": 42001,
+  "reserve_requests_per_second": 3496.437925590745,
+  "http_requests_per_second": 3496.521172130723,
+  "reserve_p95_ms": 79.564107,
+  "reserve_p99_ms": 84.600995,
+  "unexpected_error_rate": 0,
+  "reservations_accepted": 2500,
+  "sold_out": 31111,
+  "shed_with_retry_after": 8390,
+  "dropped_iterations": 0,
+  "oversell_count": 0,
+  "checkout_accepted": 0,
+  "checkout_p95_ms": 0,
+  "thresholds": {
+    "unexpected_errors": {
+      "rate<0.01": {
+        "ok": true
+      }
+    },
+    "dropped_iterations": {
+      "count==0": {
+        "ok": true
+      }
+    },
+    "reservations_accepted": {
+      "count<=2500": {
+        "ok": true
+      },
+      "count>0": {
+        "ok": true
+      }
+    },
+    "reserve_latency": {
+      "p(95)<500": {
+        "ok": true
+      }
+    }
+  }
+}

@@ -1,0 +1,366 @@
+openapi: 3.1.0
+info:
+  title: Blinkut Flash Sale
+  version: 1.0.0
+servers:
+  - url: http://localhost:8088
+tags:
+  - name: Catalog
+  - name: Inventory
+  - name: Checkout
+  - name: Evaluation
+  - name: Internal inventory
+paths:
+  /api/stores/{storeId}/products:
+    get:
+      tags: [Catalog]
+      operationId: listStoreProducts
+      summary: Read the event-driven stock projection
+      parameters:
+        - $ref: '#/components/parameters/Store'
+      responses:
+        '200':
+          description: Product snapshot. A cached fallback reports stale=true.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [store_id, products, stale]
+                properties:
+                  store_id: { $ref: '#/components/schemas/ID' }
+                  stale: { type: boolean }
+                  products:
+                    type: array
+                    items:
+                      type: object
+                      required: [product_id, available, version, updated_at]
+                      properties:
+                        product_id: { $ref: '#/components/schemas/ID' }
+                        available: { type: integer, minimum: 0 }
+                        version: { type: integer, minimum: 1 }
+                        updated_at: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/cart/reserve:
+    post:
+      tags: [Inventory]
+      operationId: reserve
+      summary: Place a quantity on hold at the requested store
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 128 }
+          description: Replays the same reservation for the same user and request. Reuse with different inputs returns 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [store_id, product_id, qty]
+              properties:
+                store_id: { $ref: '#/components/schemas/ID' }
+                product_id: { $ref: '#/components/schemas/ID' }
+                qty: { type: integer, minimum: 1, maximum: 10000 }
+      responses:
+        '201':
+          description: Hold created or replayed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reservation_id]
+                properties:
+                  reservation_id: { $ref: '#/components/schemas/ID' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Retry' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/cart/reserve-nearest:
+    post:
+      tags: [Inventory]
+      operationId: reserveNearest
+      summary: Hold stock at the nearest eligible store by great-circle distance
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_id, qty, latitude, longitude]
+              properties:
+                product_id: { $ref: '#/components/schemas/ID' }
+                qty: { type: integer, minimum: 1, maximum: 10000 }
+                latitude: { type: number, minimum: -90, maximum: 90 }
+                longitude: { type: number, minimum: -180, maximum: 180 }
+      responses:
+        '201':
+          description: Hold created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [store_id, reservation_id]
+                properties:
+                  store_id: { $ref: '#/components/schemas/ID' }
+                  reservation_id: { $ref: '#/components/schemas/ID' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Retry' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/stores/{storeId}/restock:
+    get:
+      tags: [Catalog]
+      operationId: suggestRestock
+      summary: Rank replenishment quantities using confirmed units from the last hour
+      parameters:
+        - $ref: '#/components/parameters/Store'
+      responses:
+        '200':
+          description: Suggestions ordered by descending quantity
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [store_id, window_minutes, coverage_minutes, suggestions]
+                properties:
+                  store_id: { $ref: '#/components/schemas/ID' }
+                  window_minutes: { type: integer, const: 60 }
+                  coverage_minutes: { type: integer, const: 120 }
+                  suggestions:
+                    type: array
+                    items:
+                      type: object
+                      required: [product_id, available, sold_last_hour, suggested_qty]
+                      properties:
+                        product_id: { $ref: '#/components/schemas/ID' }
+                        available: { type: integer, minimum: 0 }
+                        sold_last_hour: { type: integer, minimum: 1 }
+                        suggested_qty: { type: integer, minimum: 1 }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/checkout:
+    post:
+      tags: [Checkout]
+      operationId: createOrder
+      summary: Start or resume a single durable checkout saga
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reservation_id]
+              properties:
+                reservation_id: { $ref: '#/components/schemas/ID' }
+      responses:
+        '202':
+          description: Order and current status. Poll GET /api/orders/{id}.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Retry' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/payments/webhook:
+    post:
+      tags: [Checkout]
+      operationId: paymentWebhook
+      summary: Accept a signed and replay-safe payment result
+      description: >-
+        The canonical body is shown below. Common provider shapes are also accepted: the order ID
+        from order_id, orderId, data.order_id, data.object.metadata.order_id or metadata.order_id;
+        the outcome from status, payment_status, outcome, data.object.status, or an event type such
+        as payment.succeeded or payment_intent.payment_failed (succeeded, paid, captured, completed
+        map to SUCCEEDED; failed, declined, cancelled map to FAILED); the event ID from event_id,
+        id or payment_id. A duplicate event is accepted again without side effects.
+      security: [{ webhookAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                event_id:
+                  type: string
+                  maxLength: 256
+                  description: Stable provider event ID. Omission derives an ID from order and outcome.
+                order_id: { $ref: '#/components/schemas/ID' }
+                status: { type: string, examples: [SUCCEEDED, FAILED, succeeded, payment.failed] }
+            example: { event_id: 'mock:evt_42', order_id: order_42, status: SUCCEEDED }
+      responses:
+        '200':
+          description: Accepted, including duplicate delivery
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: accepted }
+                  order_id: { $ref: '#/components/schemas/ID' }
+                  outcome: { type: string, enum: [SUCCEEDED, FAILED] }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/orders/{id}:
+    get:
+      tags: [Checkout]
+      operationId: getOrder
+      summary: Read an order owned by the authenticated customer
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/ID' }
+      responses:
+        '200':
+          description: Current order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/eval/setup:
+    post:
+      tags: [Evaluation]
+      operationId: setupEvaluation
+      summary: Replace the test stock and issue isolated customer identities
+      description: >-
+        Available only when EVAL_ENABLED=true. Earlier reservations from the same store/product cannot
+        affect its new generation. store_id and product_id may be strings or integers. Allows bursts
+        of EVAL_SETUP_RPS (default 200) calls per second.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [store_id, product_id, stock, users]
+              properties:
+                store_id: { $ref: '#/components/schemas/ID' }
+                product_id: { $ref: '#/components/schemas/ID' }
+                stock: { type: integer, minimum: 0, maximum: 10000000 }
+                users: { type: integer, minimum: 1, maximum: 100000 }
+      responses:
+        '200':
+          description: Token per seeded user
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users]
+                properties:
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, token]
+                      properties:
+                        id: { $ref: '#/components/schemas/ID' }
+                        token: { type: string }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { description: Evaluation hook is disabled }
+        '429': { $ref: '#/components/responses/Retry' }
+        '503': { $ref: '#/components/responses/Error' }
+  /internal/reservations/{action}:
+    servers:
+      - url: http://inventory:8080
+    post:
+      tags: [Internal inventory]
+      operationId: transitionReservation
+      summary: Claim, confirm, or compensate an order-owned reservation
+      security: [{ serviceAuth: [] }]
+      parameters:
+        - in: path
+          name: action
+          required: true
+          schema: { type: string, enum: [claim, confirm, release] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reservation_id, order_id, user_id, deadline]
+              properties:
+                reservation_id: { $ref: '#/components/schemas/ID' }
+                order_id: { $ref: '#/components/schemas/ID' }
+                user_id: { $ref: '#/components/schemas/ID' }
+                deadline: { type: string, format: date-time }
+      responses:
+        '204': { description: Transition applied or idempotently replayed }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+components:
+  parameters:
+    Store:
+      name: storeId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/ID' }
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    serviceAuth:
+      type: apiKey
+      in: header
+      name: X-Service-Token
+    webhookAuth:
+      type: apiKey
+      in: header
+      name: X-Signature
+      description: 't=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>. Timestamp tolerance is 300 seconds. Fields may appear in any order, hex may be either case, and several v1 values (secret rotation) are accepted when one matches.'
+  responses:
+    Error:
+      description: Request or dependency error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Retry:
+      description: Rate limit or waiting room is full
+      headers:
+        Retry-After:
+          required: true
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    ID:
+      type: string
+      pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$'
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+    Order:
+      type: object
+      required: [id, status]
+      properties:
+        id: { $ref: '#/components/schemas/ID' }
+        status: { type: string, enum: [PENDING, CONFIRMED, CANCELLED] }
+        reason: { type: string }

@@ -1,0 +1,38 @@
+name: Verify
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Compile and vet
+        run: |
+          go test ./...
+          go vet ./...
+          python3 -m compileall -q src
+      - name: Start test deployment
+        env:
+          EVAL_ENABLED: "true"
+          RESERVATION_TTL_SECONDS: "4"
+          PAYMENT_TIMEOUT_SECONDS: "6"
+        run: |
+          docker compose up --build -d
+          curl --connect-timeout 2 --retry 30 --retry-all-errors -fsS http://127.0.0.1:8088/healthz
+      - name: Verify public contracts and recovery
+        env:
+          PAYMENT_TIMEOUT_SECONDS: "6"
+        run: |
+          python3 src/scripts/smoke.py --ttl 4
+          python3 src/scripts/chaos.py
+          python3 src/scripts/timeout.py
+      - name: Show service errors
+        if: failure()
+        run: docker compose logs --tail 80

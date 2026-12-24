@@ -1,0 +1,25 @@
+image:
+  repository: blinkut
+  tag: local
+  pullPolicy: IfNotPresent
+# Pre-create this Secret in the release namespace. Required keys are
+# DATABASE_URL, REDIS_URL, TOKEN_SECRET, SERVICE_SECRET, and WEBHOOK_SECRET.
+existingSecret: blinkut-runtime
+evalEnabled: false
+mockFailEvery: 20
+ingress:
+  enabled: false
+  className: nginx
+  host: ""
+  tlsSecretName: ""
+replicas:
+  gateway: 1
+  inventory: 1
+  checkout: 1
+  catalog: 1
+  relay: 1
+  payment: 1
+  notification: 1
+resources:
+  requests: { cpu: 100m, memory: 64Mi }
+  limits: { memory: 256Mi }

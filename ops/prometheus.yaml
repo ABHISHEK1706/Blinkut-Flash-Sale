@@ -1,0 +1,7 @@
+global:
+  scrape_interval: 2s
+  evaluation_interval: 2s
+scrape_configs:
+  - job_name: blinkut
+    static_configs:
+      - targets: [gateway:8080, inventory:8080, checkout:8080, catalog:8080, relay:8080, payment:8080, notification:8080]

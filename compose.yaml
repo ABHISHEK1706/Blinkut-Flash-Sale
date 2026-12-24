@@ -1,0 +1,168 @@
+name: blinkut
+
+x-service: &service
+  image: ${BLINKUT_IMAGE:-blinkut:local}
+  pull_policy: never
+  restart: unless-stopped
+  init: true
+  logging:
+    options:
+      max-size: 10m
+      max-file: "3"
+  volumes:
+    - app-logs:/var/log/blinkut
+
+x-environment: &environment
+  DATABASE_URL: postgres://blinkut:${DB_PASSWORD:-blinkut_local}@postgres:5432/blinkut?sslmode=disable
+  REDIS_URL: redis://redis:6379/0
+  TOKEN_SECRET: ${TOKEN_SECRET:-blinkut-local-client-key-change-me}
+  SERVICE_SECRET: ${SERVICE_SECRET:-blinkut-local-service-key-change-me}
+  WEBHOOK_SECRET: ${WEBHOOK_SECRET:-whsec_aiopen_r2_test}
+  LOG_DIR: /var/log/blinkut
+
+x-dependencies: &dependencies
+  migrate:
+    condition: service_completed_successfully
+  redis:
+    condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: blinkut
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-blinkut_local}
+      POSTGRES_DB: blinkut
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U blinkut -d blinkut]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: [redis-server, --appendonly, "yes", --appendfsync, always, --maxmemory-policy, noeviction]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  migrate:
+    image: ${BLINKUT_IMAGE:-blinkut:local}
+    build: .
+    command: [migrate]
+    environment:
+      <<: *environment
+      LOG_DIR: ""
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  gateway:
+    <<: *service
+    command: [gateway]
+    environment:
+      LOG_DIR: /var/log/blinkut
+    ports:
+      - "127.0.0.1:${API_PORT:-8088}:8080"
+    depends_on: [inventory, checkout, catalog]
+  inventory:
+    <<: *service
+    command: [inventory]
+    depends_on: *dependencies
+    environment:
+      <<: *environment
+      EVAL_ENABLED: ${EVAL_ENABLED:-false}
+      RESERVATION_TTL_SECONDS: ${RESERVATION_TTL_SECONDS:-90}
+      DB_POOL_SIZE: ${INVENTORY_DB_POOL_SIZE:-28}
+      RESERVE_WORKERS: ${RESERVE_WORKERS:-24}
+      PER_PRODUCT_WORKERS: ${PER_PRODUCT_WORKERS:-4}
+      WAITING_ROOM_SIZE: ${WAITING_ROOM_SIZE:-256}
+      WAITING_ROOM_WAIT_MS: ${WAITING_ROOM_WAIT_MS:-75}
+  checkout:
+    <<: *service
+    command: [checkout]
+    depends_on: *dependencies
+    environment:
+      <<: *environment
+      PAYMENT_TIMEOUT_SECONDS: ${PAYMENT_TIMEOUT_SECONDS:-25}
+      SAGA_WORKERS: ${SAGA_WORKERS:-8}
+      DB_POOL_SIZE: ${CHECKOUT_DB_POOL_SIZE:-26}
+  catalog:
+    <<: *service
+    command: [catalog]
+    depends_on: *dependencies
+    environment:
+      <<: *environment
+      DB_POOL_SIZE: 10
+      CHAOS_CATALOG_ACK_DELAY_MS: ${CHAOS_CATALOG_ACK_DELAY_MS:-0}
+  relay:
+    <<: *service
+    command: [relay]
+    depends_on: *dependencies
+    environment:
+      <<: *environment
+      DB_POOL_SIZE: 4
+  payment:
+    <<: *service
+    command: [payment]
+    depends_on: *dependencies
+    environment:
+      <<: *environment
+      MOCK_FAIL_EVERY: ${MOCK_FAIL_EVERY:-20}
+      # Empty means 1.2 s, or with EVAL_ENABLED min(10 s, 40% of the payment deadline).
+      MOCK_PAYMENT_DELAY_MS: ${MOCK_PAYMENT_DELAY_MS:-}
+      EVAL_ENABLED: ${EVAL_ENABLED:-false}
+      PAYMENT_TIMEOUT_SECONDS: ${PAYMENT_TIMEOUT_SECONDS:-25}
+      DB_POOL_SIZE: 16
+  notification:
+    <<: *service
+    command: [notification]
+    depends_on: *dependencies
+    environment:
+      <<: *environment
+      DB_POOL_SIZE: 4
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    volumes:
+      - ./ops/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9098}:9090"
+  grafana:
+    image: grafana/grafana:12.1.1
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-blinkut-local}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3088}:3000"
+    depends_on: [prometheus]
+  ops:
+    image: python:3.13-alpine
+    profiles: [tools]
+    environment:
+      PROMETHEUS_URL: http://prometheus:9090
+      LOG_DIR: /var/log/blinkut
+    volumes:
+      - ./src/ops/copilot.py:/app/copilot.py:ro
+      - app-logs:/var/log/blinkut:ro
+    entrypoint: [python, /app/copilot.py]
+
+volumes:
+  postgres-data:
+  redis-data:
+  app-logs:
+  prometheus-data:
+  grafana-data:
