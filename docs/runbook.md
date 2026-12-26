@@ -2,6 +2,14 @@
 
 ## Public evaluator host
 
+### Quick path: Oracle Cloud Always Free
+
+1. Create an Ampere A1 instance (VM.Standard.A1.Flex, up to 4 OCPUs and 24 GB) with Ubuntu 24.04 in an Indian region and your SSH key.
+2. In the subnet's security list, add ingress rules for TCP 80 and TCP 443 from `0.0.0.0/0`.
+3. SSH in, clone the repository and run `bash deploy/vm/setup.sh`. It also opens Oracle's default iptables rules for ports 80 and 443, which block web traffic even after step 2.
+
+The rest of this section describes the manual setup.
+
 Use a Linux host with Docker Compose, a DNS name pointing to it, and inbound ports 80 and 443. Copy `.env.example` to `.env`. Set `BLINKUT_DOMAIN`, set separate random URL-safe `DB_PASSWORD`, `TOKEN_SECRET`, `SERVICE_SECRET` and `GRAFANA_PASSWORD`, and keep the competition values `EVAL_ENABLED=true` and `WEBHOOK_SECRET=whsec_aiopen_r2_test` on this evaluator deployment. The stock reset hook is intentionally public for automated testing. Use a dedicated evaluation data set.
 
 ```sh

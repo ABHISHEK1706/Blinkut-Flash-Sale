@@ -227,11 +227,20 @@ Set these in `.env`. The defaults suit a local run.
 
 ## Public deployment
 
-`compose.public.yaml` adds Caddy with automatic HTTPS in front of the gateway:
+**Live:** https://65-2-228-39.sslip.io (AWS EC2 m7i-flex.large, Mumbai, ap-south-1). For example, `curl https://65-2-228-39.sslip.io/api/stores/demo-001/products`.
+
+On any fresh Ubuntu VM with ports 80 and 443 open (for example AWS EC2 or Oracle Cloud):
 
 ```sh
-# In .env: BLINKUT_DOMAIN=your.domain and random secrets
-docker compose -f compose.yaml -f compose.public.yaml up --build -d
+git clone https://github.com/ABHISHEK1706/Blinkut-Flash-Sale.git
+cd Blinkut-Flash-Sale
+bash deploy/vm/setup.sh                                  # serves at https://<ip>.sslip.io
+# or: BLINKUT_DOMAIN=sale.example.com bash deploy/vm/setup.sh
+```
+
+The script installs Docker, opens the VM firewall, writes `.env` with random secrets (keeping the test hook and competition webhook secret enabled), starts the stack behind Caddy with automatic HTTPS, and on first run loads the demo catalog (500 stores, 20 products, 50,000 units). Re-run it to deploy updates. Then verify from any machine:
+
+```sh
 BASE_URL=https://your.domain python3 src/scripts/smoke.py
 ```
 
