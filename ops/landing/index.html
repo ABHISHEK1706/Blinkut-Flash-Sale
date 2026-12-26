@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blinkut Flash Sale API</title>
+<style>
+  :root { color-scheme: light dark; --fg:#1b1f24; --muted:#59636e; --line:#d8dee4; --bg:#ffffff; --code:#f3f5f7; --ok:#1a7f37; --bad:#cf222e; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#e6edf3; --muted:#9198a1; --line:#30363d; --bg:#0d1117; --code:#161b22; --ok:#3fb950; --bad:#f85149; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:880px; margin:0 auto; padding:48px 24px 64px; }
+  h1 { font-size:2rem; margin:0 0 6px; }
+  h2 { font-size:1.15rem; margin:36px 0 10px; }
+  p { margin:8px 0; }
+  .lede { color:var(--muted); font-size:1.05rem; }
+  .status { display:inline-flex; align-items:center; gap:8px; margin-top:16px; padding:6px 12px; border:1px solid var(--line); border-radius:999px; font-size:.9rem; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); }
+  .up .dot { background:var(--ok); } .down .dot { background:var(--bad); }
+  table { width:100%; border-collapse:collapse; font-size:.93rem; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-weight:600; color:var(--muted); }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.88rem; }
+  code { background:var(--code); padding:1px 5px; border-radius:4px; }
+  pre { background:var(--code); padding:14px 16px; border-radius:8px; overflow-x:auto; }
+  a { color:inherit; text-underline-offset:3px; }
+  ul { padding-left:20px; }
+  footer { margin-top:40px; color:var(--muted); font-size:.88rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Blinkut Flash Sale API</h1>
+  <p class="lede">Backend for a quick-commerce flash sale across 500 dark stores: zero oversell, a checkout saga with compensation, an event outbox, and load shedding during the spike. This is an API; there is no shopping UI.</p>
+  <div id="status" class="status"><span class="dot"></span><span id="status-text">Checking health…</span></div>
+
+  <h2>Try it in the browser</h2>
+  <ul>
+    <li><a href="/healthz">/healthz</a>: gateway health</li>
+    <li><a href="/api/stores/demo-001/products">/api/stores/demo-001/products</a>: live stock for store demo-001 (20 products, 500 demo stores)</li>
+    <li><a href="/api/stores/demo-001/restock">/api/stores/demo-001/restock</a>: restock suggestions from recent sales</li>
+  </ul>
+
+  <h2>Endpoints</h2>
+  <table>
+    <tr><th>Method and path</th><th>Purpose</th><th>Auth</th></tr>
+    <tr><td><code>GET /api/stores/:storeId/products</code></td><td>Store stock from the read model</td><td>Public</td></tr>
+    <tr><td><code>POST /api/cart/reserve</code></td><td>Hold units: <code>201</code> with <code>reservation_id</code>, <code>409</code> sold out, <code>429</code> with <code>Retry-After</code></td><td>Bearer</td></tr>
+    <tr><td><code>POST /api/checkout</code></td><td>Create an order from a reservation (<code>Idempotency-Key</code> header required)</td><td>Bearer</td></tr>
+    <tr><td><code>POST /api/payments/webhook</code></td><td>Payment result, signed with <code>X-Signature: t=&lt;unix&gt;,v1=&lt;hex HMAC-SHA256&gt;</code></td><td>Signature</td></tr>
+    <tr><td><code>GET /api/orders/:id</code></td><td>Order status: <code>PENDING</code>, <code>CONFIRMED</code> or <code>CANCELLED</code></td><td>Bearer (owner)</td></tr>
+    <tr><td><code>POST /api/eval/setup</code></td><td>Test hook: seed stock and issue test users with tokens</td><td>None</td></tr>
+    <tr><td><code>POST /api/cart/reserve-nearest</code></td><td>Bonus: hold from the nearest store with stock</td><td>Bearer</td></tr>
+    <tr><td><code>GET /api/stores/:storeId/restock</code></td><td>Bonus: restock suggestions</td><td>Public</td></tr>
+  </table>
+
+  <h2>Get a test login</h2>
+  <p>There are no fixed accounts. The test hook seeds stock and returns users with bearer tokens:</p>
+  <pre>curl -s -X POST https://<span class="host">this-host</span>/api/eval/setup \
+  -H 'Content-Type: application/json' \
+  -d '{"store_id":"store-1","product_id":"diya-lamp","stock":5,"users":2}'
+# {"users":[{"id":"…","token":"…"}, …]}   use: Authorization: Bearer &lt;token&gt;</pre>
+  <p>The README walks through a full purchase: reserve, checkout, signed webhook, confirmed order.</p>
+
+  <footer>
+    Source, setup, architecture and load-test evidence:
+    <a href="https://github.com/ABHISHEK1706/Blinkut-Flash-Sale">github.com/ABHISHEK1706/Blinkut-Flash-Sale</a>
+  </footer>
+</main>
+<script>
+  document.querySelectorAll('.host').forEach(function (el) { el.textContent = location.host; });
+  fetch('/healthz', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+    .then(function (d) {
+      document.getElementById('status').className = 'status up';
+      document.getElementById('status-text').textContent = 'Live: ' + d.service + ' ' + d.status;
+    })
+    .catch(function () {
+      document.getElementById('status').className = 'status down';
+      document.getElementById('status-text').textContent = 'Health check failed';
+    });
+</script>
+</body>
+</html>

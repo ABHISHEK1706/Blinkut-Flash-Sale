@@ -22,7 +22,7 @@ This project rebuilds the core so it survives that spike.
 | Checkout collapsing under load | **Load shedding instead of collapse**: per-user rate limits, a per-product waiting room (bounded queue and wait time) and capped worker slots. Excess requests get a fast `429` with `Retry-After` and never pile up on the database. |
 | App stock lagging the shelves | Every stock change writes an event **in the same database transaction** (outbox pattern, so no dual writes). A relay publishes it to Redis Streams, and the catalog updates its read model within a fraction of a second. The catalog serves from its own table and cache, so it stays up when inventory is slow. |
 
-Measured locally, one gateway on one host handled **about 3,500 reserve requests per second on a single hot product, with a p95 of 79 ms, 0% unexpected errors and 0 units oversold** ([evidence](evidence/README.md)).
+Measured locally, one gateway on one host handled **about 3,500 reserve requests per second on a single hot product, with a p95 of 79 ms, 0% unexpected errors and 0 units oversold**. On the live 2-vCPU server, tested over the internet, it serves **about 850 requests per second with a p95 of 45 ms, under 1% errors and 0 oversold**, and is CPU bound at about 1,200 per second ([evidence](evidence/README.md)).
 
 ## Architecture
 
@@ -54,7 +54,7 @@ flowchart LR
 | Mock payment | Fake provider: sends delayed, signed webhooks and declines about 1 in 20 payments |
 | Notification | Records one confirmation or cancellation notice per finished order |
 
-All services are built from one Go binary and started with a different role. Each owns its own database schema and connection pool. Design details, the consistency model and the hardest race are in [docs/architecture.md](docs/architecture.md).
+All services are built from one Go binary and started with a different role. Each owns its own database schema and connection pool. The system and saga diagrams, data model, consistency model, hardest race and trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Start the project
 
@@ -153,20 +153,43 @@ If you skip step 5, the mock provider pays the order itself after about 10 secon
 
 The full contract is in [docs/openapi.yaml](docs/openapi.yaml), and every event schema is in [docs/events.schema.json](docs/events.schema.json).
 
-## Requirement coverage
+## Test logins
 
-| Requirement | Where and how |
+There are no fixed customer accounts or passwords. Customers authenticate with bearer tokens, and the test hook issues them:
+
+```sh
+curl -s -X POST https://65-2-228-39.sslip.io/api/eval/setup -H 'Content-Type: application/json' \
+  -d '{"store_id":"store-1","product_id":"diya-lamp","stock":5,"users":2}'
+# {"users":[{"id":"...","token":"..."},{"id":"...","token":"..."}]}
+```
+
+Send `Authorization: Bearer <token>` on reserve, checkout and order requests. The hook seeds (or resets) that store/product and returns up to 100,000 users per call. It exists only while `EVAL_ENABLED=true`, which the live deployment keeps on for judging.
+
+| Credential | Value |
 | --- | --- |
-| M1 Services and contracts | [OpenAPI](docs/openapi.yaml) and [event schemas](docs/events.schema.json). Clients use HMAC-signed bearer tokens, services authenticate to each other with a service token, and webhooks are signed |
-| M2 Inventory | Conditional update plus a balance constraint (zero oversell), holds with a time limit, confirm and release. [src/inventory.go](src/inventory.go) |
-| M3 Checkout saga | Claim → pay → confirm, release on failure or timeout, refunds for late payments, idempotent everywhere. [src/saga.go](src/saga.go) |
-| M4 Event-driven sync | Outbox written in the same transaction, relay to Redis Streams, idempotent consumers, version checks keep per-product ordering, replay from the outbox. [src/outbox.go](src/outbox.go), [src/events.go](src/events.go) |
-| M5 Spike protection | Per-user rate limits, a per-product waiting room, `429` with `Retry-After`, cache invalidated by events, stale-cache fallback. [src/admission.go](src/admission.go), [src/catalog.go](src/catalog.go) |
-| M6 Load test | k6 scripts in [src/load/](src/load/) report requests per second, p95, error rate and oversell count. Results in [evidence/](evidence/README.md) |
-| M7 Observability and AI ops | JSON logs with correlation IDs, request rate, error and latency metrics, a Grafana dashboard, and an MCP server that answers "why did checkout errors spike at 20:03?". [src/ops/copilot.py](src/ops/copilot.py) |
-| G1 Chaos test | Kills the catalog consumer mid-delivery and shows the pending event is recovered. [src/scripts/chaos.py](src/scripts/chaos.py) |
-| G2 Dead-letter queue | Bad events, or events that fail 5 times, go to `bus.dead_letters`, with a replay command. [src/scripts/deadletter.py](src/scripts/deadletter.py) |
-| Bonus | Nearest-store fulfilment, restock suggestions and a [Helm chart](deploy/helm/blinkut) |
+| Customer | Bearer token from `POST /api/eval/setup` (above) |
+| Payment webhook secret | `whsec_aiopen_r2_test` (competition value), used for `X-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>` |
+| Demo catalog | Stores `demo-001` to `demo-500`, products `festival-01` to `festival-20`, 5 units each |
+| Grafana (local) | http://localhost:3088, `admin` / `blinkut-local` |
+| Grafana (live) | Not public. With SSH access: `ssh -L 3088:127.0.0.1:3088 ubuntu@<host>`, password in the server's `.env` |
+
+## Feature status
+
+| Requirement | Status | Where and how |
+| --- | --- | --- |
+| M1 Services and contracts | Done | [OpenAPI](docs/openapi.yaml) and [event schemas](docs/events.schema.json). Clients use HMAC-signed bearer tokens, services authenticate to each other with a service token, and webhooks are signed |
+| M2 Inventory, zero oversell | Done | Conditional update plus a balance constraint, holds with a time limit, confirm and release. 0 oversell in every load test, local and live. [src/inventory.go](src/inventory.go) |
+| M3 Checkout saga | Done | Claim → pay → confirm, release on failure or timeout, refunds for late payments, idempotent everywhere. [src/saga.go](src/saga.go) |
+| M4 Event-driven sync | Done | Outbox written in the same transaction, relay to Redis Streams, idempotent consumers, version checks keep per-product ordering, replay from the outbox. [src/outbox.go](src/outbox.go), [src/events.go](src/events.go) |
+| M5 Spike protection | Done | Per-user rate limits, a per-product waiting room, `429` with `Retry-After`, cache invalidated by events, stale-cache fallback. [src/admission.go](src/admission.go), [src/catalog.go](src/catalog.go) |
+| M6 Load test on the deployment | Done, with a limit | k6 against the live HTTPS URL: about 850 requests/s at 45 ms p95 and under 1% errors; the 2-vCPU host is CPU bound at about 1,200/s, below the 3,000/s spike. Locally (12 cores) about 2,800 to 3,500/s. [evidence/](evidence/README.md) |
+| M7 Observability and AI ops | Done | JSON logs with correlation IDs, request rate, error and latency metrics, a Grafana dashboard, and an MCP server that answers "why did checkout errors spike at 20:03?". [src/ops/copilot.py](src/ops/copilot.py) |
+| G1 Chaos test | Done | Kills the catalog consumer mid-delivery and shows the pending event is recovered. [src/scripts/chaos.py](src/scripts/chaos.py) |
+| G2 Dead-letter queue | Done | Bad events, or events that fail 5 times, go to `bus.dead_letters`, with a replay command. [src/scripts/deadletter.py](src/scripts/deadletter.py) |
+| Bonus: nearest store | Done | `POST /api/cart/reserve-nearest`, verified live by [src/scripts/bonus.py](src/scripts/bonus.py) |
+| Bonus: restock suggestions | Done | `GET /api/stores/:storeId/restock`, verified live by the same script |
+| Bonus: Kubernetes | Partial | [Helm chart](deploy/helm/blinkut) passes `helm lint` and renders 15 resources; it has not been run on a live cluster |
+| Hot-product stock sharding | Not done | Designed in [ARCHITECTURE.md](ARCHITECTURE.md#trade-offs) as the next step for higher single-product throughput |
 
 ## Run the tests
 
@@ -191,6 +214,14 @@ docker run --rm --network blinkut_default -v "$PWD/src/load:/load:ro" \
 ```
 
 The summary includes `reserve_requests_per_second`, `reserve_p95_ms`, `unexpected_error_rate` and `oversell_count`. Run the load generator on a separate machine for numbers that reflect the system and not CPU contention with k6.
+
+Against the live deployment, from another machine:
+
+```sh
+docker run --rm -v "$PWD/src/load:/load:ro" -e BASE_URL=https://65-2-228-39.sslip.io \
+  -e RATE=1000 -e DURATION_SECONDS=60 -e VUS=500 -e STOCK=600 -e USERS=600 \
+  grafana/k6:1.2.3 run /load/flash-sale.js
+```
 
 ### Ask the AI ops copilot
 
@@ -246,6 +277,17 @@ BASE_URL=https://your.domain python3 src/scripts/smoke.py
 
 The [runbook](docs/runbook.md) covers the deployment, replay commands, the dead-letter tool and incident handling.
 
+## AI usage log
+
+| Where | AI used | What it did |
+| --- | --- | --- |
+| Development | Claude Code (Anthropic Claude) as a coding assistant | Reviewed the code against the brief and listed defects; after approval, fixed them: webhook signature parsing (field order, case, rotated secrets), flexible webhook payload shapes, numeric store/product IDs, test-hook limits, mock payment timing, outbox dedupe expiry and a replay epoch for `replay-broker`, dead-lettering after five deliveries, and a gateway dial timeout. Added unit tests for these. |
+| Ops copilot | Claude Code | Extended the copilot to rank every service/reason signal against the preceding window, explain each cause, and added the `trace_correlation_id` MCP tool. |
+| Docs and deployment | Claude Code | Wrote this README, `ARCHITECTURE.md` (diagrams, data model, trade-offs), the landing page and `deploy/vm/setup.sh`; deployed to AWS EC2; ran the smoke, bonus and k6 tests against the live URL and recorded the results. |
+| Runtime | None | No LLM runs in the deployed system. The MCP ops copilot is deterministic: it reads Prometheus and the JSON logs and ranks signals with fixed rules. |
+
+Every AI change was run through `go vet`, `go test` and the scripts in [src/scripts/](src/scripts/) before it was committed.
+
 ## Repository layout
 
 ```text
@@ -253,8 +295,10 @@ src/            Go services (one binary, one role per process) and schema.sql
 src/scripts/    Smoke, chaos, dead-letter, timeout, bonus and incident tests
 src/load/       k6 load tests
 src/ops/        AI ops copilot (CLI and MCP server)
-docs/           Architecture, OpenAPI contract, event schemas, runbook
+ARCHITECTURE.md Diagrams, data model, consistency model and trade-offs
+docs/           OpenAPI contract, event schemas, runbook
+deploy/vm/      One-command VM deployment script
 evidence/       Load test and recovery results
 deploy/helm/    Kubernetes Helm chart
-ops/            Prometheus, Grafana and Caddy configuration
+ops/            Prometheus, Grafana and Caddy configuration, landing page
 ```

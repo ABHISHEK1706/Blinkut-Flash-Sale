@@ -1,3 +1,18 @@
+# Live deployment evidence
+
+Target: https://65-2-228-39.sslip.io on AWS EC2 `m7i-flex.large` (2 vCPU, 8 GB) in Mumbai, through Caddy TLS. k6 ran on a separate machine over the public internet (70 to 210 ms round trip), so every request includes TLS and network latency. Each run seeds 600 units of one product at a fresh store and 600 test users, then sends reserve requests at a constant arrival rate.
+
+| Requested rate | Achieved | p95 | p99 | Unexpected errors | `429` shed | Units held | Oversell | Raw output |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 1,000/s for 60 s | 844/s | 45 ms | 121 ms | 0.65% | 571 | 600 of 600 | 0 | [live-hot-1000.json](live-hot-1000.json) |
+| 1,500/s for 20 s | 1,207/s | 526 ms | 941 ms | 2.69% | 59 | 600 of 600 | 0 | [live-hot-1500.json](live-hot-1500.json) |
+| 3,500/s for 30 s | 670/s | 2,001 ms | 2,001 ms | 25.98% | 20 | 600 of 600 | 0 | [live-hot-3500.json](live-hot-3500.json) |
+
+- **Sustainable rate on this host: about 850 to 1,200 requests/s.** During the 1,500/s run both vCPUs were 84 to 88% busy (`vmstat`), so the limit is the server's CPU (TLS, proxy hops and PostgreSQL on 2 cores), not the network.
+- **At 3,500/s the host is overloaded.** Requests queue past k6's 2 s timeout, which counts them as errors; k6 saw 339 successful holds.
+- **No oversell at any rate.** A database audit after the runs found exactly 600 reservations per test store, matching the 600 units of capacity, including the overloaded run (holds whose responses timed out still count). All holds later expired and returned their units, leaving `available + held + sold = capacity` for every store.
+- The smoke test (contract, idempotency, signed webhook replay, compensation) and the bonus test (nearest store, fallback, restock) both passed against the live URL.
+
 # Local deployment evidence
 
 These tests ran through the live gateway on the same Docker network as the service stack. This measures end-to-end application behavior on the local Docker host. The public host may produce different results.

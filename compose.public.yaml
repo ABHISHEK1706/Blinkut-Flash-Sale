@@ -10,6 +10,7 @@ services:
       - "443:443/udp"
     volumes:
       - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./ops/landing:/srv/landing:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on: [gateway]

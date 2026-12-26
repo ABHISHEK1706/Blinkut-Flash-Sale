@@ -4,6 +4,13 @@
         reverse_proxy gateway:8080
     }
 
+    # Landing page with the endpoint list and links to the repo.
+    handle / {
+        root * /srv/landing
+        rewrite * /index.html
+        file_server
+    }
+
     handle {
         respond 404
     }

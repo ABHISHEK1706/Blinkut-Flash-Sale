@@ -1,0 +1,46 @@
+{
+  "target": "https://65-2-228-39.sslip.io",
+  "store_id": null,
+  "target_reserve_rps": 1000,
+  "seconds": 60,
+  "checkout_enabled": false,
+  "stock": 600,
+  "reserve_requests": 59600,
+  "reserve_requests_per_second": 844.3928528200439,
+  "http_requests_per_second": 844.4070204853597,
+  "reserve_p95_ms": 45.244029899999994,
+  "reserve_p99_ms": 120.81992226000003,
+  "unexpected_error_rate": 0.006459731543624161,
+  "reservations_accepted": 600,
+  "sold_out": 58044,
+  "shed_with_retry_after": 571,
+  "dropped_iterations": 401,
+  "oversell_count": 0,
+  "checkout_accepted": 0,
+  "checkout_p95_ms": 0,
+  "thresholds": {
+    "reserve_latency": {
+      "p(95)<500": {
+        "ok": true
+      }
+    },
+    "reservations_accepted": {
+      "count<=600": {
+        "ok": true
+      },
+      "count>0": {
+        "ok": true
+      }
+    },
+    "unexpected_errors": {
+      "rate<0.01": {
+        "ok": true
+      }
+    },
+    "dropped_iterations": {
+      "count==0": {
+        "ok": false
+      }
+    }
+  }
+}
